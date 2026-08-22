@@ -441,11 +441,11 @@
 
 			let left;
 			if (align === 'left') {
-				left = rect.left;
+				left = rect.left - tipRect.width - 20; // 20px outside the left edge
 				tooltip.style.transform = 'none';
 			} else if (align === 'right') {
-				left = rect.right;
-				tooltip.style.transform = 'translateX(-100%)';
+				left = rect.right + 20; // 20px outside the right edge
+				tooltip.style.transform = 'none';
 			} else {
 				left = rect.left + rect.width / 2;
 				tooltip.style.transform = 'translateX(-50%)';
@@ -455,12 +455,18 @@
 				if (left + tipRect.width / 2 > window.innerWidth) left = window.innerWidth - tipRect.width / 2 - 10;
 				if (left - tipRect.width / 2 < 0) left = tipRect.width / 2 + 10;
 			} else if (align === 'left') {
-				if (left + tipRect.width > window.innerWidth) left = window.innerWidth - tipRect.width - 10;
+				if (left < 10) left = 10; // Prevent going off-screen left
 			} else if (align === 'right') {
-				if (left - tipRect.width < 0) left = tipRect.width + 10;
+				if (left + tipRect.width > window.innerWidth) left = window.innerWidth - tipRect.width - 10; // Prevent going off-screen right
 			}
 
+			// For outside tooltips, we can center them vertically relative to the element or keep them slightly above
 			let top = rect.top - tipRect.height - topOffset;
+			if (align === 'left' || align === 'right') {
+				// Align vertically with the center of the element to make it look clearly next to the typing area
+				top = rect.top + (rect.height / 2) - (tipRect.height / 2);
+			}
+
 			if (top < 10) top = rect.bottom + 10;
 
 			tooltip.style.left = `${left}px`;
