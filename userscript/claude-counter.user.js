@@ -425,7 +425,7 @@
 		return `${days}d ${remHours}h`;
 	}
 
-	function setupTooltip(element, tooltip, { topOffset = 10 } = {}) {
+	function setupTooltip(element, tooltip, { topOffset = 10, align = 'center' } = {}) {
 		if (!element || !tooltip) return;
 		if (element.hasAttribute('data-tooltip-setup')) return;
 		element.setAttribute('data-tooltip-setup', 'true');
@@ -439,16 +439,32 @@
 			tooltip.style.opacity = '1';
 			const tipRect = tooltip.getBoundingClientRect();
 
-			let left = rect.left + rect.width / 2;
-			if (left + tipRect.width / 2 > window.innerWidth) left = window.innerWidth - tipRect.width / 2 - 10;
-			if (left - tipRect.width / 2 < 0) left = tipRect.width / 2 + 10;
+			let left;
+			if (align === 'left') {
+				left = rect.left;
+				tooltip.style.transform = 'none';
+			} else if (align === 'right') {
+				left = rect.right;
+				tooltip.style.transform = 'translateX(-100%)';
+			} else {
+				left = rect.left + rect.width / 2;
+				tooltip.style.transform = 'translateX(-50%)';
+			}
+
+			if (align === 'center') {
+				if (left + tipRect.width / 2 > window.innerWidth) left = window.innerWidth - tipRect.width / 2 - 10;
+				if (left - tipRect.width / 2 < 0) left = tipRect.width / 2 + 10;
+			} else if (align === 'left') {
+				if (left + tipRect.width > window.innerWidth) left = window.innerWidth - tipRect.width - 10;
+			} else if (align === 'right') {
+				if (left - tipRect.width < 0) left = tipRect.width + 10;
+			}
 
 			let top = rect.top - tipRect.height - topOffset;
 			if (top < 10) top = rect.bottom + 10;
 
 			tooltip.style.left = `${left}px`;
 			tooltip.style.top = `${top}px`;
-			tooltip.style.transform = 'translateX(-50%)';
 		};
 
 		const hide = () => {
@@ -693,13 +709,13 @@
 			setupTooltip(
 				this.sessionGroup,
 				makeTooltip("5-hour session window.\nThe bar shows your usage.\nThe line marks where you are in the window."),
-				{ topOffset: 8 }
+				{ topOffset: 8, align: 'left' }
 			);
 
 			setupTooltip(
 				this.weeklyGroup,
 				makeTooltip("7-day usage window.\nThe bar shows your usage.\nThe line marks where you are in the window."),
-				{ topOffset: 8 }
+				{ topOffset: 8, align: 'right' }
 			);
 		}
 
