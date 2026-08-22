@@ -43,34 +43,37 @@
 			const tipRect = tooltip.getBoundingClientRect();
 
 			let left;
+			let top;
+			let isOutside = false;
+
 			if (align === 'left') {
-				left = rect.left - tipRect.width - 20; // 20px outside the left edge
-				tooltip.style.transform = 'none';
+				left = rect.left - tipRect.width - 20;
+				if (left >= 10) { // Enough space on the left
+					tooltip.style.transform = 'none';
+					isOutside = true;
+				}
 			} else if (align === 'right') {
-				left = rect.right + 20; // 20px outside the right edge
-				tooltip.style.transform = 'none';
-			} else {
+				left = rect.right + 20;
+				if (left + tipRect.width <= window.innerWidth - 10) { // Enough space on the right
+					tooltip.style.transform = 'none';
+					isOutside = true;
+				}
+			}
+
+			if (!isOutside) {
+				// Fallback to top-aligned (like align='center' behavior)
 				left = rect.left + rect.width / 2;
 				tooltip.style.transform = 'translateX(-50%)';
-			}
-
-			if (align === 'center') {
+				
 				if (left + tipRect.width / 2 > window.innerWidth) left = window.innerWidth - tipRect.width / 2 - 10;
 				if (left - tipRect.width / 2 < 0) left = tipRect.width / 2 + 10;
-			} else if (align === 'left') {
-				if (left < 10) left = 10; // Prevent going off-screen left
-			} else if (align === 'right') {
-				if (left + tipRect.width > window.innerWidth) left = window.innerWidth - tipRect.width - 10; // Prevent going off-screen right
-			}
 
-			// For outside tooltips, we can center them vertically relative to the element or keep them slightly above
-			let top = rect.top - tipRect.height - topOffset;
-			if (align === 'left' || align === 'right') {
-				// Align vertically with the center of the element to make it look clearly next to the typing area
+				top = rect.top - tipRect.height - topOffset;
+				if (top < 10) top = rect.bottom + 10;
+			} else {
+				// Vertically center with the element when outside
 				top = rect.top + (rect.height / 2) - (tipRect.height / 2);
 			}
-
-			if (top < 10) top = rect.bottom + 10;
 
 			tooltip.style.left = `${left}px`;
 			tooltip.style.top = `${top}px`;
