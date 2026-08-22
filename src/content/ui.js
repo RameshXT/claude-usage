@@ -288,7 +288,7 @@
 
 			setupTooltip(
 				this.sessionGroup,
-				makeTooltip("5-hour session window.\nThe bar shows your usage.\nThe line marks where you are in the window.\n\nRemaining messages estimate uses a 1M token budget limit and includes a 1k token response buffer per message."),
+				makeTooltip("5-hour session window.\nThe bar shows your usage.\nThe line marks where you are in the window."),
 				{ topOffset: 8 }
 			);
 
@@ -492,19 +492,8 @@
 				this.sessionResetMs = session.resets_at ? Date.parse(session.resets_at) : null;
 				this.sessionWindowStartMs = this.sessionResetMs ? this.sessionResetMs - 5 * 60 * 60 * 1000 : null;
 
-				let estMsgsText = '';
-				if (typeof this.currentTotalTokens === 'number') {
-					const capacity = CC.CONST.SESSION_LIMIT_TOKENS || 1000000;
-					const responseBuffer = CC.CONST.ESTIMATED_RESPONSE_TOKENS || 1000;
-					const remainingPct = Math.max(0, 100 - rawPct) / 100;
-					const remainingTokens = capacity * remainingPct;
-					const turnCost = this.currentTotalTokens + responseBuffer;
-					const remainingMsgs = Math.max(0, Math.floor(remainingTokens / turnCost));
-					estMsgsText = ` · (~${remainingMsgs} msgs left)`;
-				}
-
 				const resetText = this.sessionResetMs ? ` · resets in ${formatResetCountdown(this.sessionResetMs)}` : '';
-				this.sessionUsageSpan.textContent = `Session: ${pct}%${resetText}${estMsgsText}`;
+				this.sessionUsageSpan.textContent = `Session: ${pct}%${resetText}`;
 
 				const width = Math.max(0, Math.min(100, rawPct));
 				this.sessionBarFill.style.width = `${width}%`;
@@ -592,20 +581,7 @@
 				const idx = this.sessionUsageSpan.textContent.indexOf('· resets in');
 				if (idx !== -1) {
 					const prefix = this.sessionUsageSpan.textContent.slice(0, idx + '· resets in '.length);
-
-					let estMsgsText = '';
-					if (this.currentUsage?.five_hour && typeof this.currentTotalTokens === 'number') {
-						const rawPct = this.currentUsage.five_hour.utilization;
-						const capacity = CC.CONST.SESSION_LIMIT_TOKENS || 1000000;
-						const responseBuffer = CC.CONST.ESTIMATED_RESPONSE_TOKENS || 1000;
-						const remainingPct = Math.max(0, 100 - rawPct) / 100;
-						const remainingTokens = capacity * remainingPct;
-						const turnCost = this.currentTotalTokens + responseBuffer;
-						const remainingMsgs = Math.max(0, Math.floor(remainingTokens / turnCost));
-						estMsgsText = ` · (~${remainingMsgs} msgs left)`;
-					}
-
-					this.sessionUsageSpan.textContent = `${prefix}${formatResetCountdown(this.sessionResetMs)}${estMsgsText}`;
+					this.sessionUsageSpan.textContent = `${prefix}${formatResetCountdown(this.sessionResetMs)}`;
 				}
 			}
 
