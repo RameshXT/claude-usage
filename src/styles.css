@@ -93,7 +93,7 @@
 }
 
 .cc-bar--usage {
-	height: 10px;
+	height: 8px;
 	flex: 1;
 }
 
@@ -127,7 +127,7 @@
 	bottom: 0;
 	left: 0;
 	right: 0;
-	height: 10px;
+	height: 7px;
 	display: flex;
 	gap: 12px;
 	z-index: 50;
@@ -143,6 +143,7 @@
 	user-select: none;
 	border-radius: 3px;
 	overflow: hidden;
+	border: none !important;
 }
 
 .cc-bar--bottom .cc-bar__fill {

@@ -356,7 +356,7 @@
 					inputWrapper.style.position = 'relative';
 				}
 				
-				inputWrapper.style.paddingBottom = '14px';
+				inputWrapper.style.paddingBottom = '11px';
 
 				const leftRadius = style.borderBottomLeftRadius || '24px';
 				const rightRadius = style.borderBottomRightRadius || '24px';
@@ -524,7 +524,6 @@
 
 			if (hasWeekly) {
 				this.weeklyUsageSpan.classList.remove('cc-hidden');
-				this.weeklyBar.classList.remove('cc-hidden');
 
 				const rawPct = weekly.utilization;
 				const pct = Math.round(rawPct * 10) / 10;
@@ -539,10 +538,10 @@
 				this.weeklyBarFill.classList.toggle('cc-full', width >= 99.5);
 			} else {
 				this.weeklyUsageSpan.classList.add('cc-hidden');
-				this.weeklyBar.classList.add('cc-hidden');
+				this.weeklyBarFill.style.width = '0%';
+				this.weeklyBarFill.classList.remove('cc-warn', 'cc-full');
 				this.weeklyResetMs = null;
 				this.weeklyWindowStartMs = null;
-				this.weeklyBarFill.classList.remove('cc-warn', 'cc-full');
 			}
 
 			this._updateMarkers();
