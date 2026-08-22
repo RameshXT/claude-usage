@@ -425,93 +425,6 @@
 		return `${days}d ${remHours}h`;
 	}
 
-	function setupTooltip(element, tooltip, { topOffset = 10, align = 'center' } = {}) {
-		if (!element || !tooltip) return;
-		if (element.hasAttribute('data-tooltip-setup')) return;
-		element.setAttribute('data-tooltip-setup', 'true');
-		element.classList.add('cc-tooltipTrigger');
-
-		let pressTimer;
-		let hideTimer;
-
-		const show = () => {
-			const rect = element.getBoundingClientRect();
-			tooltip.style.opacity = '1';
-			const tipRect = tooltip.getBoundingClientRect();
-
-			let left;
-			let top;
-			let isOutside = false;
-
-			if (align === 'left') {
-				left = rect.left - tipRect.width - 20;
-				if (left >= 10) { // Enough space on the left
-					tooltip.style.transform = 'none';
-					isOutside = true;
-				}
-			} else if (align === 'right') {
-				left = rect.right + 20;
-				if (left + tipRect.width <= window.innerWidth - 10) { // Enough space on the right
-					tooltip.style.transform = 'none';
-					isOutside = true;
-				}
-			}
-
-			if (!isOutside) {
-				// Fallback to top-aligned (like align='center' behavior)
-				left = rect.left + rect.width / 2;
-				tooltip.style.transform = 'translateX(-50%)';
-				
-				if (left + tipRect.width / 2 > window.innerWidth) left = window.innerWidth - tipRect.width / 2 - 10;
-				if (left - tipRect.width / 2 < 0) left = tipRect.width / 2 + 10;
-
-				top = rect.top - tipRect.height - topOffset;
-				if (top < 10) top = rect.bottom + 10;
-			} else {
-				// Vertically center with the element when outside
-				top = rect.top + (rect.height / 2) - (tipRect.height / 2);
-			}
-
-			tooltip.style.left = `${left}px`;
-			tooltip.style.top = `${top}px`;
-		};
-
-		const hide = () => {
-			tooltip.style.opacity = '0';
-			clearTimeout(hideTimer);
-		};
-
-		element.addEventListener('pointerdown', (e) => {
-			if (e.pointerType === 'touch' || e.pointerType === 'pen') {
-				pressTimer = setTimeout(() => {
-					show();
-					hideTimer = setTimeout(hide, 3000);
-				}, 500);
-			}
-		});
-
-		element.addEventListener('pointerup', () => clearTimeout(pressTimer));
-		element.addEventListener('pointercancel', () => {
-			clearTimeout(pressTimer);
-			hide();
-		});
-
-		element.addEventListener('pointerenter', (e) => {
-			if (e.pointerType === 'mouse') show();
-		});
-
-		element.addEventListener('pointerleave', (e) => {
-			if (e.pointerType === 'mouse') hide();
-		});
-	}
-
-	function makeTooltip(text) {
-		const tip = document.createElement('div');
-		tip.className = 'bg-bg-500 text-text-000 cc-tooltip';
-		tip.textContent = text;
-		document.body.appendChild(tip);
-		return tip;
-	}
 
 	class CounterUI {
 		constructor({ onUsageRefresh } = {}) {
@@ -595,8 +508,6 @@
 
 
 			this._initUsageLine();
-
-			this._setupTooltips();
 			this._observeDom();
 			this._observeTheme();
 		}
