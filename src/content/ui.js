@@ -500,7 +500,7 @@
 					const remainingTokens = capacity * remainingPct;
 					const turnCost = this.currentTotalTokens + responseBuffer;
 					const remainingMsgs = Math.max(0, Math.floor(remainingTokens / turnCost));
-					estMsgsText = ` (~${remainingMsgs} msgs left)`;
+					estMsgsText = ` · (~${remainingMsgs} msgs left)`;
 				}
 
 				const resetText = this.sessionResetMs ? ` · resets in ${formatResetCountdown(this.sessionResetMs)}` : '';
@@ -603,7 +603,7 @@
 						const remainingTokens = capacity * remainingPct;
 						const turnCost = this.currentTotalTokens + responseBuffer;
 						const remainingMsgs = Math.max(0, Math.floor(remainingTokens / turnCost));
-						estMsgsText = ` (~${remainingMsgs} msgs left)`;
+						estMsgsText = ` · (~${remainingMsgs} msgs left)`;
 					}
 
 					this.sessionUsageSpan.textContent = `${prefix}${formatResetCountdown(this.sessionResetMs)}${estMsgsText}`;

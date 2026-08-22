@@ -141,7 +141,7 @@
 	flex: 1;
 	background: rgba(128, 128, 128, 0.12); 
 	user-select: none;
-	border-radius: 5px;
+	border-radius: 3px;
 	overflow: hidden;
 }
 
