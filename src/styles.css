@@ -121,7 +121,7 @@
 	display: none !important;
 }
 
-/* Bottom Progress Bar Overlay */
+
 .cc-bottomBarContainer {
 	position: absolute;
 	bottom: 0;
@@ -139,7 +139,7 @@
 	position: relative;
 	height: 100%;
 	flex: 1;
-	background: rgba(128, 128, 128, 0.12); /* Subtle track background */
+	background: rgba(128, 128, 128, 0.12); 
 	user-select: none;
 	border-radius: 5px;
 	overflow: hidden;

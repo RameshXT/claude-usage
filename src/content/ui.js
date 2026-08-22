@@ -217,7 +217,7 @@
 			this.weeklyUsageSpan = document.createElement('span');
 			this.weeklyUsageSpan.className = 'cc-usageText';
 
-			// Create bottom progress container
+			
 			this.bottomBarContainer = document.createElement('div');
 			this.bottomBarContainer.className = 'cc-bottomBarContainer cc-hidden';
 
@@ -348,14 +348,14 @@
 				toolbarRow.after(this.usageLine);
 			}
 
-			// Attach progress bar overlay exactly on the bottom border of the input container
+			
 			const inputWrapper = toolbarRow.parentElement || gridArea || gridContainer;
 			if (inputWrapper) {
 				const style = window.getComputedStyle(inputWrapper);
 				if (style.position === 'static') {
 					inputWrapper.style.position = 'relative';
 				}
-				// Increase bottom size of chat box by adding bottom padding
+				
 				inputWrapper.style.paddingBottom = '14px';
 
 				const leftRadius = style.borderBottomLeftRadius || '24px';
