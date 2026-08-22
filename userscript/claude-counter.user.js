@@ -956,7 +956,182 @@
 	CC.__ccUserscriptStarted = true;
 
 	const STYLE_ID = 'cc-userscript-styles';
-	const STYLES = '\n.cc-header {\n\tmargin-top: 2px;\n\tuser-select: none;\n}\n\n.cc-headerItem {\n\twhite-space: nowrap;\n}\n\n\n.cc-usageRow {\n\tposition: relative;\n\tz-index: 50;\n\tcursor: pointer;\n\tuser-select: none;\n\ttransition: opacity 150ms ease;\n}\n\n.cc-usageRow--dim {\n\topacity: 0.6;\n}\n\n.cc-usageGroup {\n\tdisplay: flex;\n\talign-items: center;\n\tgap: 8px;\n\tflex: 1;\n\tmin-width: 0;\n}\n\n.cc-usageGroup--single {\n\twidth: 100%;\n}\n\n.cc-usageGroup--weekly {\n\tjustify-content: flex-end;\n}\n\n.cc-usageText {\n\twhite-space: nowrap;\n}\n\n\n.cc-bar {\n\t--cc-radius: 3px;\n\t--cc-stroke: transparent;\n\t--cc-fill: transparent;\n\t--cc-fill-warn: var(--cc-fill);\n\t--cc-marker: transparent;\n\n\tposition: relative;\n\tbox-sizing: border-box;\n\twidth: 100%;\n\theight: 6px;\n\tborder-radius: var(--cc-radius);\n\tborder: 1px solid var(--cc-stroke);\n\toverflow: visible;\n\tuser-select: none;\n}\n\n.cc-bar__fill {\n\twidth: 0%;\n\theight: 100%;\n\tbackground: var(--cc-fill);\n\ttransition: width 300ms ease, background-color 300ms ease;\n\tborder-top-left-radius: max(0px, calc(var(--cc-radius) - 1px));\n\tborder-bottom-left-radius: max(0px, calc(var(--cc-radius) - 1px));\n\tborder-top-right-radius: 0;\n\tborder-bottom-right-radius: 0;\n}\n\n.cc-bar__fill.cc-full {\n\tborder-top-right-radius: max(0px, calc(var(--cc-radius) - 1px));\n\tborder-bottom-right-radius: max(0px, calc(var(--cc-radius) - 1px));\n}\n\n.cc-bar__fill.cc-warn {\n\tbackground: var(--cc-fill-warn);\n}\n\n.cc-bar__marker {\n\tposition: absolute;\n\ttop: 0;\n\tbottom: 0;\n\tleft: 0%;\n\twidth: 2px;\n\tbackground: var(--cc-marker);\n\tpointer-events: none;\n}\n\n.cc-bar--mini {\n\twidth: 60px;\n\theight: 7px;\n\t--cc-radius: 2px;\n}\n\n.cc-bar--usage {\n\theight: 10px;\n\tflex: 1;\n}\n\n\n.cc-tooltip {\n\tposition: fixed;\n\tz-index: 9999;\n\tpadding: 4px 8px;\n\tborder-radius: 4px;\n\tfont-size: 12px;\n\twhite-space: pre-line;\n\tuser-select: none;\n\tpointer-events: none;\n\topacity: 0;\n\ttransition: opacity 200ms ease;\n}\n\n.cc-tooltipTrigger {\n\t-webkit-touch-callout: none;\n\t-webkit-user-select: none;\n\tuser-select: none;\n\tcursor: help;\n}\n\n\n.cc-hidden {\n\tdisplay: none !important;\n}\n\n\n.cc-bottomBarContainer {\n\tposition: absolute;\n\tbottom: 0;\n\tleft: 0;\n\tright: 0;\n\theight: 7px;\n\tdisplay: flex;\n\tgap: 12px;\n\tz-index: 50;\n\tpointer-events: none;\n\toverflow: hidden;\n}\n\n.cc-bar--bottom {\n\tposition: relative;\n\theight: 100%;\n\tflex: 1;\n\tbackground: rgba(128, 128, 128, 0.12);\n\tuser-select: none;\n\tborder-radius: 3px;\n\tborder: none !important;\n\toverflow: hidden;\n}\n\n.cc-bar--bottom .cc-bar__fill {\n\theight: 100%;\n\tbackground: var(--cc-fill);\n\ttransition: width 300ms ease, background-color 300ms ease;\n}\n\n.cc-bar--bottom .cc-bar__fill.cc-warn {\n\tbackground: var(--cc-fill-warn);\n}\n\n.cc-bar--bottom .cc-bar__fill.cc-full {\n\tbackground: var(--cc-fill-warn);\n}\n\n.cc-bar--bottom .cc-bar__marker {\n\tposition: absolute;\n\ttop: 0;\n\tbottom: 0;\n\twidth: 2px;\n\tbackground: var(--cc-marker);\n\tpointer-events: none;\n}\n';
+	const STYLES = `
+.cc-header {
+	margin-top: 2px;
+	user-select: none;
+}
+
+.cc-headerItem {
+	white-space: nowrap;
+}
+
+
+.cc-usageRow {
+	position: relative;
+	z-index: 50;
+	cursor: default;
+	user-select: none;
+	transition: opacity 150ms ease;
+}
+
+.cc-usageRow--dim {
+	opacity: 0.6;
+}
+
+.cc-usageGroup {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: 1;
+	min-width: 0;
+}
+
+.cc-usageGroup--single {
+	width: 100%;
+}
+
+.cc-usageGroup--weekly {
+	justify-content: flex-end;
+}
+
+.cc-usageText {
+	white-space: nowrap;
+}
+
+
+.cc-bar {
+	--cc-radius: 3px;
+	--cc-stroke: transparent;
+	--cc-fill: transparent;
+	--cc-fill-warn: var(--cc-fill);
+	--cc-marker: transparent;
+
+	position: relative;
+	box-sizing: border-box;
+	width: 100%;
+	height: 6px;
+	border-radius: var(--cc-radius);
+	border: 1px solid var(--cc-stroke);
+	overflow: visible;
+	user-select: none;
+}
+
+.cc-bar__fill {
+	width: 0%;
+	height: 100%;
+	background: var(--cc-fill);
+	transition: width 300ms ease, background-color 300ms ease;
+	border-top-left-radius: max(0px, calc(var(--cc-radius) - 1px));
+	border-bottom-left-radius: max(0px, calc(var(--cc-radius) - 1px));
+	border-top-right-radius: 0;
+	border-bottom-right-radius: 0;
+}
+
+.cc-bar__fill.cc-full {
+	border-top-right-radius: max(0px, calc(var(--cc-radius) - 1px));
+	border-bottom-right-radius: max(0px, calc(var(--cc-radius) - 1px));
+}
+
+.cc-bar__fill.cc-warn {
+	background: var(--cc-fill-warn);
+}
+
+.cc-bar__marker {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0%;
+	width: 2px;
+	background: var(--cc-marker);
+	pointer-events: none;
+}
+
+.cc-bar--mini {
+	width: 60px;
+	height: 7px;
+	--cc-radius: 2px;
+}
+
+.cc-bar--usage {
+	height: 10px;
+	flex: 1;
+}
+
+
+.cc-tooltip {
+	position: fixed;
+	z-index: 9999;
+	padding: 4px 8px;
+	border-radius: 4px;
+	font-size: 12px;
+	white-space: pre-line;
+	user-select: none;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity 200ms ease;
+}
+
+.cc-tooltipTrigger {
+	-webkit-touch-callout: none;
+	-webkit-user-select: none;
+	user-select: none;
+	cursor: help;
+}
+
+
+.cc-hidden {
+	display: none !important;
+}
+
+
+.cc-bottomBarContainer {
+	position: absolute;
+	bottom: 0;
+	left: 0;
+	right: 0;
+	height: 7px;
+	display: flex;
+	gap: 12px;
+	z-index: 50;
+	pointer-events: none;
+	overflow: hidden;
+}
+
+.cc-bar--bottom {
+	position: relative;
+	height: 100%;
+	flex: 1;
+	background: rgba(128, 128, 128, 0.12);
+	user-select: none;
+	border-radius: 3px;
+	border: none !important;
+	overflow: hidden;
+}
+
+.cc-bar--bottom .cc-bar__fill {
+	height: 100%;
+	background: var(--cc-fill);
+	transition: width 300ms ease, background-color 300ms ease;
+}
+
+.cc-bar--bottom .cc-bar__fill.cc-warn {
+	background: var(--cc-fill-warn);
+}
+
+.cc-bar--bottom .cc-bar__fill.cc-full {
+	background: var(--cc-fill-warn);
+}
+
+.cc-bar--bottom .cc-bar__marker {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 2px;
+	background: var(--cc-marker);
+	pointer-events: none;
+}
+`;
 
 	function injectStyles() {
 		if (document.getElementById(STYLE_ID)) return;

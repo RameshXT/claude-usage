@@ -10,7 +10,7 @@
 .cc-usageRow {
 	position: relative;
 	z-index: 50;
-	cursor: pointer;
+	cursor: default;
 	user-select: none;
 	transition: opacity 150ms ease;
 }
