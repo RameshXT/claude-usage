@@ -10,7 +10,7 @@
 .cc-usageRow {
 	position: relative;
 	z-index: 50;
-	cursor: default;
+	cursor: pointer;
 	user-select: none;
 	transition: opacity 150ms ease;
 }
@@ -144,6 +144,8 @@
 	border-radius: 3px;
 	overflow: hidden;
 	border: none !important;
+	pointer-events: auto;
+	cursor: default;
 }
 
 .cc-bar--bottom .cc-bar__fill {
