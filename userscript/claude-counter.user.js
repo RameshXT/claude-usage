@@ -155,7 +155,9 @@
 
 	CC.CONST = Object.freeze({
 		CACHE_WINDOW_MS: 5 * 60 * 1000,
-		CONTEXT_LIMIT_TOKENS: 200000
+		CONTEXT_LIMIT_TOKENS: 200000,
+		SESSION_LIMIT_TOKENS: 1000000,
+		ESTIMATED_RESPONSE_TOKENS: 1000
 	});
 
 	CC.COLORS = Object.freeze({
@@ -515,6 +517,8 @@
 			this.refreshingUsage = false;
 
 			this.domObserver = null;
+			this.currentTotalTokens = null;
+			this.currentUsage = null;
 		}
 
 		getProgressChrome() {
@@ -613,8 +617,15 @@
 			this.sessionUsageSpan = document.createElement('span');
 			this.sessionUsageSpan.className = 'cc-usageText';
 
+			this.weeklyUsageSpan = document.createElement('span');
+			this.weeklyUsageSpan.className = 'cc-usageText';
+
+			// Create bottom progress container
+			this.bottomBarContainer = document.createElement('div');
+			this.bottomBarContainer.className = 'cc-bottomBarContainer cc-hidden';
+
 			this.sessionBar = document.createElement('div');
-			this.sessionBar.className = 'cc-bar cc-bar--usage';
+			this.sessionBar.className = 'cc-bar cc-bar--bottom';
 			this.sessionBarFill = document.createElement('div');
 			this.sessionBarFill.className = 'cc-bar__fill';
 			this.sessionMarker = document.createElement('div');
@@ -623,11 +634,8 @@
 			this.sessionBar.appendChild(this.sessionBarFill);
 			this.sessionBar.appendChild(this.sessionMarker);
 
-			this.weeklyUsageSpan = document.createElement('span');
-			this.weeklyUsageSpan.className = 'cc-usageText';
-
 			this.weeklyBar = document.createElement('div');
-			this.weeklyBar.className = 'cc-bar cc-bar--usage';
+			this.weeklyBar.className = 'cc-bar cc-bar--bottom';
 			this.weeklyBarFill = document.createElement('div');
 			this.weeklyBarFill.className = 'cc-bar__fill';
 			this.weeklyMarker = document.createElement('div');
@@ -636,14 +644,15 @@
 			this.weeklyBar.appendChild(this.weeklyBarFill);
 			this.weeklyBar.appendChild(this.weeklyMarker);
 
+			this.bottomBarContainer.appendChild(this.sessionBar);
+			this.bottomBarContainer.appendChild(this.weeklyBar);
+
 			this.sessionGroup = document.createElement('div');
 			this.sessionGroup.className = 'cc-usageGroup';
 			this.sessionGroup.appendChild(this.sessionUsageSpan);
-			this.sessionGroup.appendChild(this.sessionBar);
 
 			this.weeklyGroup = document.createElement('div');
 			this.weeklyGroup.className = 'cc-usageGroup cc-usageGroup--weekly';
-			this.weeklyGroup.appendChild(this.weeklyBar);
 			this.weeklyGroup.appendChild(this.weeklyUsageSpan);
 
 			this.usageLine.appendChild(this.sessionGroup);
@@ -682,7 +691,7 @@
 
 			setupTooltip(
 				this.sessionGroup,
-				makeTooltip("5-hour session window.\nThe bar shows your usage.\nThe line marks where you are in the window."),
+				makeTooltip("5-hour session window.\nThe bar shows your usage.\nThe line marks where you are in the window.\n\nRemaining messages estimate uses a 1M token budget limit and includes a 1k token response buffer per message."),
 				{ topOffset: 8 }
 			);
 
@@ -741,6 +750,27 @@
 			if (toolbarRow.nextElementSibling !== this.usageLine) {
 				toolbarRow.after(this.usageLine);
 			}
+
+			// Attach progress bar overlay exactly on the bottom border of the input container
+			const inputWrapper = toolbarRow.parentElement || gridArea || gridContainer;
+			if (inputWrapper) {
+				const style = window.getComputedStyle(inputWrapper);
+				if (style.position === 'static') {
+					inputWrapper.style.position = 'relative';
+				}
+				// Increase bottom size of chat box by adding bottom padding
+				inputWrapper.style.paddingBottom = '14px';
+
+				const leftRadius = style.borderBottomLeftRadius || '24px';
+				const rightRadius = style.borderBottomRightRadius || '24px';
+				this.bottomBarContainer.style.borderBottomLeftRadius = leftRadius;
+				this.bottomBarContainer.style.borderBottomRightRadius = rightRadius;
+
+				if (this.bottomBarContainer.parentElement !== inputWrapper) {
+					inputWrapper.appendChild(this.bottomBarContainer);
+				}
+			}
+
 			this.refreshProgressChrome();
 		}
 
@@ -763,9 +793,15 @@
 				this.lengthDisplay.textContent = '';
 				this.cachedDisplay.textContent = '';
 				this.lastCachedUntilMs = null;
+				this.currentTotalTokens = null;
 				this._renderHeader();
+				if (this.currentUsage) {
+					this.setUsage(this.currentUsage);
+				}
 				return;
 			}
+
+			this.currentTotalTokens = totalTokens;
 
 			const pct = Math.max(0, Math.min(100, (totalTokens / CC.CONST.CONTEXT_LIMIT_TOKENS) * 100));
 			this.lengthDisplay.textContent = `~${totalTokens.toLocaleString()} tokens`;
@@ -817,6 +853,10 @@
 			}
 
 			this._renderHeader();
+
+			if (this.currentUsage) {
+				this.setUsage(this.currentUsage);
+			}
 		}
 
 		_renderHeader() {
@@ -842,20 +882,34 @@
 		}
 
 		setUsage(usage) {
+			this.currentUsage = usage;
 			this.refreshProgressChrome();
 			const session = usage?.five_hour || null;
 			const weekly = usage?.seven_day || null;
 			const hasAnyUsage =
 				!!(session && typeof session.utilization === 'number') || !!(weekly && typeof weekly.utilization === 'number');
 			this.usageLine?.classList.toggle('cc-hidden', !hasAnyUsage);
+			this.bottomBarContainer?.classList.toggle('cc-hidden', !hasAnyUsage);
 
 			if (session && typeof session.utilization === 'number') {
 				const rawPct = session.utilization;
 				const pct = Math.round(rawPct * 10) / 10;
 				this.sessionResetMs = session.resets_at ? Date.parse(session.resets_at) : null;
 				this.sessionWindowStartMs = this.sessionResetMs ? this.sessionResetMs - 5 * 60 * 60 * 1000 : null;
+				
+				let estMsgsText = '';
+				if (typeof this.currentTotalTokens === 'number') {
+					const capacity = CC.CONST.SESSION_LIMIT_TOKENS || 1000000;
+					const responseBuffer = CC.CONST.ESTIMATED_RESPONSE_TOKENS || 1000;
+					const remainingPct = Math.max(0, 100 - rawPct) / 100;
+					const remainingTokens = capacity * remainingPct;
+					const turnCost = this.currentTotalTokens + responseBuffer;
+					const remainingMsgs = Math.max(0, Math.floor(remainingTokens / turnCost));
+					estMsgsText = ` (~${remainingMsgs} msgs left)`;
+				}
+
 				const resetText = this.sessionResetMs ? ` · resets in ${formatResetCountdown(this.sessionResetMs)}` : '';
-				this.sessionUsageSpan.textContent = `Session: ${pct}%${resetText}`;
+				this.sessionUsageSpan.textContent = `Session: ${pct}%${resetText}${estMsgsText}`;
 
 				const width = Math.max(0, Math.min(100, rawPct));
 				this.sessionBarFill.style.width = `${width}%`;
@@ -946,7 +1000,20 @@
 				const idx = this.sessionUsageSpan.textContent.indexOf('· resets in');
 				if (idx !== -1) {
 					const prefix = this.sessionUsageSpan.textContent.slice(0, idx + '· resets in '.length);
-					this.sessionUsageSpan.textContent = `${prefix}${formatResetCountdown(this.sessionResetMs)}`;
+					
+					let estMsgsText = '';
+					if (this.currentUsage?.five_hour && typeof this.currentTotalTokens === 'number') {
+						const rawPct = this.currentUsage.five_hour.utilization;
+						const capacity = CC.CONST.SESSION_LIMIT_TOKENS || 1000000;
+						const responseBuffer = CC.CONST.ESTIMATED_RESPONSE_TOKENS || 1000;
+						const remainingPct = Math.max(0, 100 - rawPct) / 100;
+						const remainingTokens = capacity * remainingPct;
+						const turnCost = this.currentTotalTokens + responseBuffer;
+						const remainingMsgs = Math.max(0, Math.floor(remainingTokens / turnCost));
+						estMsgsText = ` (~${remainingMsgs} msgs left)`;
+					}
+					
+					this.sessionUsageSpan.textContent = `${prefix}${formatResetCountdown(this.sessionResetMs)}${estMsgsText}`;
 				}
 			}
 
@@ -976,7 +1043,7 @@
 	CC.__ccUserscriptStarted = true;
 
 	const STYLE_ID = 'cc-userscript-styles';
-	const STYLES = '/* Header: tokens + cache timer */\n.cc-header {\n\tmargin-top: 2px;\n\tuser-select: none;\n}\n\n.cc-headerItem {\n\twhite-space: nowrap;\n}\n\n/* Usage row: session + weekly */\n.cc-usageRow {\n\tposition: relative;\n\tz-index: 50;\n\tcursor: pointer;\n\tuser-select: none;\n\ttransition: opacity 150ms ease;\n}\n\n.cc-usageRow--dim {\n\topacity: 0.6;\n}\n\n.cc-usageGroup {\n\tdisplay: flex;\n\talign-items: center;\n\tgap: 8px;\n\tflex: 1;\n\tmin-width: 0;\n}\n\n.cc-usageGroup--single {\n\twidth: 100%;\n}\n\n.cc-usageGroup--weekly {\n\tjustify-content: flex-end;\n}\n\n.cc-usageText {\n\twhite-space: nowrap;\n}\n\n/* Bars (mini + usage) */\n.cc-bar {\n\t--cc-radius: 3px;\n\t--cc-stroke: transparent;\n\t--cc-fill: transparent;\n\t--cc-fill-warn: var(--cc-fill);\n\t--cc-marker: transparent;\n\n\tposition: relative;\n\tbox-sizing: border-box;\n\twidth: 100%;\n\theight: 6px;\n\tborder-radius: var(--cc-radius);\n\tborder: 1px solid var(--cc-stroke);\n\toverflow: visible;\n\tuser-select: none;\n}\n\n.cc-bar__fill {\n\twidth: 0%;\n\theight: 100%;\n\tbackground: var(--cc-fill);\n\ttransition: width 300ms ease, background-color 300ms ease;\n\tborder-top-left-radius: max(0px, calc(var(--cc-radius) - 1px));\n\tborder-bottom-left-radius: max(0px, calc(var(--cc-radius) - 1px));\n\tborder-top-right-radius: 0;\n\tborder-bottom-right-radius: 0;\n}\n\n.cc-bar__fill.cc-full {\n\tborder-top-right-radius: max(0px, calc(var(--cc-radius) - 1px));\n\tborder-bottom-right-radius: max(0px, calc(var(--cc-radius) - 1px));\n}\n\n.cc-bar__fill.cc-warn {\n\tbackground: var(--cc-fill-warn);\n}\n\n.cc-bar__marker {\n\tposition: absolute;\n\ttop: 0;\n\tbottom: 0;\n\tleft: 0%;\n\twidth: 2px;\n\tbackground: var(--cc-marker);\n\tpointer-events: none;\n}\n\n.cc-bar--mini {\n\twidth: 60px;\n\theight: 7px;\n\t--cc-radius: 2px;\n}\n\n.cc-bar--usage {\n\theight: 10px;\n\tflex: 1;\n}\n\n/* Tooltips */\n.cc-tooltip {\n\tposition: fixed;\n\tz-index: 9999;\n\tpadding: 4px 8px;\n\tborder-radius: 4px;\n\tfont-size: 12px;\n\twhite-space: pre-line;\n\tuser-select: none;\n\tpointer-events: none;\n\topacity: 0;\n\ttransition: opacity 200ms ease;\n}\n\n.cc-tooltipTrigger {\n\t-webkit-touch-callout: none;\n\t-webkit-user-select: none;\n\tuser-select: none;\n\tcursor: help;\n}\n\n/* Hide optional elements completely (no layout space) */\n.cc-hidden {\n\tdisplay: none !important;\n}\n';
+	const STYLES = '/* Header: tokens + cache timer */\n.cc-header {\n\tmargin-top: 2px;\n\tuser-select: none;\n}\n\n.cc-headerItem {\n\twhite-space: nowrap;\n}\n\n/* Usage row: session + weekly */\n.cc-usageRow {\n\tposition: relative;\n\tz-index: 50;\n\tcursor: pointer;\n\tuser-select: none;\n\ttransition: opacity 150ms ease;\n}\n\n.cc-usageRow--dim {\n\topacity: 0.6;\n}\n\n.cc-usageGroup {\n\tdisplay: flex;\n\talign-items: center;\n\tgap: 8px;\n\tflex: 1;\n\tmin-width: 0;\n}\n\n.cc-usageGroup--single {\n\twidth: 100%;\n}\n\n.cc-usageGroup--weekly {\n\tjustify-content: flex-end;\n}\n\n.cc-usageText {\n\twhite-space: nowrap;\n}\n\n/* Bars (mini + usage) */\n.cc-bar {\n\t--cc-radius: 3px;\n\t--cc-stroke: transparent;\n\t--cc-fill: transparent;\n\t--cc-fill-warn: var(--cc-fill);\n\t--cc-marker: transparent;\n\n\tposition: relative;\n\tbox-sizing: border-box;\n\twidth: 100%;\n\theight: 6px;\n\tborder-radius: var(--cc-radius);\n\tborder: 1px solid var(--cc-stroke);\n\toverflow: visible;\n\tuser-select: none;\n}\n\n.cc-bar__fill {\n\twidth: 0%;\n\theight: 100%;\n\tbackground: var(--cc-fill);\n\ttransition: width 300ms ease, background-color 300ms ease;\n\tborder-top-left-radius: max(0px, calc(var(--cc-radius) - 1px));\n\tborder-bottom-left-radius: max(0px, calc(var(--cc-radius) - 1px));\n\tborder-top-right-radius: 0;\n\tborder-bottom-right-radius: 0;\n}\n\n.cc-bar__fill.cc-full {\n\tborder-top-right-radius: max(0px, calc(var(--cc-radius) - 1px));\n\tborder-bottom-right-radius: max(0px, calc(var(--cc-radius) - 1px));\n}\n\n.cc-bar__fill.cc-warn {\n\tbackground: var(--cc-fill-warn);\n}\n\n.cc-bar__marker {\n\tposition: absolute;\n\ttop: 0;\n\tbottom: 0;\n\tleft: 0%;\n\twidth: 2px;\n\tbackground: var(--cc-marker);\n\tpointer-events: none;\n}\n\n.cc-bar--mini {\n\twidth: 60px;\n\theight: 7px;\n\t--cc-radius: 2px;\n}\n\n.cc-bar--usage {\n\theight: 10px;\n\tflex: 1;\n}\n\n/* Tooltips */\n.cc-tooltip {\n\tposition: fixed;\n\tz-index: 9999;\n\tpadding: 4px 8px;\n\tborder-radius: 4px;\n\tfont-size: 12px;\n\twhite-space: pre-line;\n\tuser-select: none;\n\tpointer-events: none;\n\topacity: 0;\n\ttransition: opacity 200ms ease;\n}\n\n.cc-tooltipTrigger {\n\t-webkit-touch-callout: none;\n\t-webkit-user-select: none;\n\tuser-select: none;\n\tcursor: help;\n}\n\n/* Hide optional elements completely (no layout space) */\n.cc-hidden {\n\tdisplay: none !important;\n}\n\n/* Bottom Progress Bar Overlay */\n.cc-bottomBarContainer {\n\tposition: absolute;\n\tbottom: 0;\n\tleft: 0;\n\tright: 0;\n\theight: 10px;\n\tdisplay: flex;\n\tgap: 12px;\n\tz-index: 50;\n\tpointer-events: none;\n\toverflow: hidden;\n}\n\n.cc-bar--bottom {\n\tposition: relative;\n\theight: 100%;\n\tflex: 1;\n\tbackground: rgba(128, 128, 128, 0.12);\n\tuser-select: none;\n\tborder-radius: 5px;\n\toverflow: hidden;\n}\n\n.cc-bar--bottom .cc-bar__fill {\n\theight: 100%;\n\tbackground: var(--cc-fill);\n\ttransition: width 300ms ease, background-color 300ms ease;\n}\n\n.cc-bar--bottom .cc-bar__fill.cc-warn {\n\tbackground: var(--cc-fill-warn);\n}\n\n.cc-bar--bottom .cc-bar__fill.cc-full {\n\tbackground: var(--cc-fill-warn);\n}\n\n.cc-bar--bottom .cc-bar__marker {\n\tposition: absolute;\n\ttop: 0;\n\tbottom: 0;\n\twidth: 2px;\n\tbackground: var(--cc-marker);\n\tpointer-events: none;\n}\n';
 
 	function injectStyles() {
 		if (document.getElementById(STYLE_ID)) return;

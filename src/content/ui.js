@@ -94,7 +94,6 @@
 	class CounterUI {
 		constructor({ onUsageRefresh } = {}) {
 			this.onUsageRefresh = onUsageRefresh || null;
-
 			this.headerContainer = null;
 			this.headerDisplay = null;
 			this.lengthGroup = null;
@@ -104,7 +103,6 @@
 			this.lengthTooltip = null;
 			this.lastCachedUntilMs = null;
 			this.pendingCache = false;
-
 			this.usageLine = null;
 			this.sessionUsageSpan = null;
 			this.weeklyUsageSpan = null;
@@ -119,8 +117,9 @@
 			this.sessionWindowStartMs = null;
 			this.weeklyWindowStartMs = null;
 			this.refreshingUsage = false;
-
 			this.domObserver = null;
+			this.currentTotalTokens = null;
+			this.currentUsage = null;
 		}
 
 		getProgressChrome() {
@@ -215,8 +214,15 @@
 			this.sessionUsageSpan = document.createElement('span');
 			this.sessionUsageSpan.className = 'cc-usageText';
 
+			this.weeklyUsageSpan = document.createElement('span');
+			this.weeklyUsageSpan.className = 'cc-usageText';
+
+			// Create bottom progress container
+			this.bottomBarContainer = document.createElement('div');
+			this.bottomBarContainer.className = 'cc-bottomBarContainer cc-hidden';
+
 			this.sessionBar = document.createElement('div');
-			this.sessionBar.className = 'cc-bar cc-bar--usage';
+			this.sessionBar.className = 'cc-bar cc-bar--bottom';
 			this.sessionBarFill = document.createElement('div');
 			this.sessionBarFill.className = 'cc-bar__fill';
 			this.sessionMarker = document.createElement('div');
@@ -225,11 +231,8 @@
 			this.sessionBar.appendChild(this.sessionBarFill);
 			this.sessionBar.appendChild(this.sessionMarker);
 
-			this.weeklyUsageSpan = document.createElement('span');
-			this.weeklyUsageSpan.className = 'cc-usageText';
-
 			this.weeklyBar = document.createElement('div');
-			this.weeklyBar.className = 'cc-bar cc-bar--usage';
+			this.weeklyBar.className = 'cc-bar cc-bar--bottom';
 			this.weeklyBarFill = document.createElement('div');
 			this.weeklyBarFill.className = 'cc-bar__fill';
 			this.weeklyMarker = document.createElement('div');
@@ -238,14 +241,15 @@
 			this.weeklyBar.appendChild(this.weeklyBarFill);
 			this.weeklyBar.appendChild(this.weeklyMarker);
 
+			this.bottomBarContainer.appendChild(this.sessionBar);
+			this.bottomBarContainer.appendChild(this.weeklyBar);
+
 			this.sessionGroup = document.createElement('div');
 			this.sessionGroup.className = 'cc-usageGroup';
 			this.sessionGroup.appendChild(this.sessionUsageSpan);
-			this.sessionGroup.appendChild(this.sessionBar);
 
 			this.weeklyGroup = document.createElement('div');
 			this.weeklyGroup.className = 'cc-usageGroup cc-usageGroup--weekly';
-			this.weeklyGroup.appendChild(this.weeklyBar);
 			this.weeklyGroup.appendChild(this.weeklyUsageSpan);
 
 			this.usageLine.appendChild(this.sessionGroup);
@@ -284,7 +288,7 @@
 
 			setupTooltip(
 				this.sessionGroup,
-				makeTooltip("5-hour session window.\nThe bar shows your usage.\nThe line marks where you are in the window."),
+				makeTooltip("5-hour session window.\nThe bar shows your usage.\nThe line marks where you are in the window.\n\nRemaining messages estimate uses a 1M token budget limit and includes a 1k token response buffer per message."),
 				{ topOffset: 8 }
 			);
 
@@ -343,6 +347,27 @@
 			if (toolbarRow.nextElementSibling !== this.usageLine) {
 				toolbarRow.after(this.usageLine);
 			}
+
+			// Attach progress bar overlay exactly on the bottom border of the input container
+			const inputWrapper = toolbarRow.parentElement || gridArea || gridContainer;
+			if (inputWrapper) {
+				const style = window.getComputedStyle(inputWrapper);
+				if (style.position === 'static') {
+					inputWrapper.style.position = 'relative';
+				}
+				// Increase bottom size of chat box by adding bottom padding
+				inputWrapper.style.paddingBottom = '14px';
+
+				const leftRadius = style.borderBottomLeftRadius || '24px';
+				const rightRadius = style.borderBottomRightRadius || '24px';
+				this.bottomBarContainer.style.borderBottomLeftRadius = leftRadius;
+				this.bottomBarContainer.style.borderBottomRightRadius = rightRadius;
+
+				if (this.bottomBarContainer.parentElement !== inputWrapper) {
+					inputWrapper.appendChild(this.bottomBarContainer);
+				}
+			}
+
 			this.refreshProgressChrome();
 		}
 
@@ -365,9 +390,15 @@
 				this.lengthDisplay.textContent = '';
 				this.cachedDisplay.textContent = '';
 				this.lastCachedUntilMs = null;
+				this.currentTotalTokens = null;
 				this._renderHeader();
+				if (this.currentUsage) {
+					this.setUsage(this.currentUsage);
+				}
 				return;
 			}
+
+			this.currentTotalTokens = totalTokens;
 
 			const pct = Math.max(0, Math.min(100, (totalTokens / CC.CONST.CONTEXT_LIMIT_TOKENS) * 100));
 			this.lengthDisplay.textContent = `~${totalTokens.toLocaleString()} tokens`;
@@ -417,6 +448,10 @@
 			}
 
 			this._renderHeader();
+
+			if (this.currentUsage) {
+				this.setUsage(this.currentUsage);
+			}
 		}
 
 		_renderHeader() {
@@ -442,20 +477,34 @@
 		}
 
 		setUsage(usage) {
+			this.currentUsage = usage;
 			this.refreshProgressChrome();
 			const session = usage?.five_hour || null;
 			const weekly = usage?.seven_day || null;
 			const hasAnyUsage =
 				!!(session && typeof session.utilization === 'number') || !!(weekly && typeof weekly.utilization === 'number');
 			this.usageLine?.classList.toggle('cc-hidden', !hasAnyUsage);
+			this.bottomBarContainer?.classList.toggle('cc-hidden', !hasAnyUsage);
 
 			if (session && typeof session.utilization === 'number') {
 				const rawPct = session.utilization;
 				const pct = Math.round(rawPct * 10) / 10;
 				this.sessionResetMs = session.resets_at ? Date.parse(session.resets_at) : null;
 				this.sessionWindowStartMs = this.sessionResetMs ? this.sessionResetMs - 5 * 60 * 60 * 1000 : null;
+
+				let estMsgsText = '';
+				if (typeof this.currentTotalTokens === 'number') {
+					const capacity = CC.CONST.SESSION_LIMIT_TOKENS || 1000000;
+					const responseBuffer = CC.CONST.ESTIMATED_RESPONSE_TOKENS || 1000;
+					const remainingPct = Math.max(0, 100 - rawPct) / 100;
+					const remainingTokens = capacity * remainingPct;
+					const turnCost = this.currentTotalTokens + responseBuffer;
+					const remainingMsgs = Math.max(0, Math.floor(remainingTokens / turnCost));
+					estMsgsText = ` (~${remainingMsgs} msgs left)`;
+				}
+
 				const resetText = this.sessionResetMs ? ` · resets in ${formatResetCountdown(this.sessionResetMs)}` : '';
-				this.sessionUsageSpan.textContent = `Session: ${pct}%${resetText}`;
+				this.sessionUsageSpan.textContent = `Session: ${pct}%${resetText}${estMsgsText}`;
 
 				const width = Math.max(0, Math.min(100, rawPct));
 				this.sessionBarFill.style.width = `${width}%`;
@@ -544,7 +593,20 @@
 				const idx = this.sessionUsageSpan.textContent.indexOf('· resets in');
 				if (idx !== -1) {
 					const prefix = this.sessionUsageSpan.textContent.slice(0, idx + '· resets in '.length);
-					this.sessionUsageSpan.textContent = `${prefix}${formatResetCountdown(this.sessionResetMs)}`;
+
+					let estMsgsText = '';
+					if (this.currentUsage?.five_hour && typeof this.currentTotalTokens === 'number') {
+						const rawPct = this.currentUsage.five_hour.utilization;
+						const capacity = CC.CONST.SESSION_LIMIT_TOKENS || 1000000;
+						const responseBuffer = CC.CONST.ESTIMATED_RESPONSE_TOKENS || 1000;
+						const remainingPct = Math.max(0, 100 - rawPct) / 100;
+						const remainingTokens = capacity * remainingPct;
+						const turnCost = this.currentTotalTokens + responseBuffer;
+						const remainingMsgs = Math.max(0, Math.floor(remainingTokens / turnCost));
+						estMsgsText = ` (~${remainingMsgs} msgs left)`;
+					}
+
+					this.sessionUsageSpan.textContent = `${prefix}${formatResetCountdown(this.sessionResetMs)}${estMsgsText}`;
 				}
 			}
 

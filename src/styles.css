@@ -120,3 +120,50 @@
 .cc-hidden {
 	display: none !important;
 }
+
+/* Bottom Progress Bar Overlay */
+.cc-bottomBarContainer {
+	position: absolute;
+	bottom: 0;
+	left: 0;
+	right: 0;
+	height: 10px;
+	display: flex;
+	gap: 12px;
+	z-index: 50;
+	pointer-events: none;
+	overflow: hidden;
+}
+
+.cc-bar--bottom {
+	position: relative;
+	height: 100%;
+	flex: 1;
+	background: rgba(128, 128, 128, 0.12); /* Subtle track background */
+	user-select: none;
+	border-radius: 5px;
+	overflow: hidden;
+}
+
+.cc-bar--bottom .cc-bar__fill {
+	height: 100%;
+	background: var(--cc-fill);
+	transition: width 300ms ease, background-color 300ms ease;
+}
+
+.cc-bar--bottom .cc-bar__fill.cc-warn {
+	background: var(--cc-fill-warn);
+}
+
+.cc-bar--bottom .cc-bar__fill.cc-full {
+	background: var(--cc-fill-warn);
+}
+
+.cc-bar--bottom .cc-bar__marker {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 2px;
+	background: var(--cc-marker);
+	pointer-events: none;
+}
