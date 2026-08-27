@@ -125,7 +125,7 @@
 
 				if (usageMissing && !usageReattachPending) {
 					usageReattachPending = true;
-					CC.waitForElement(CC.DOM.MODEL_SELECTOR_DROPDOWN, 60000).then((el) => {
+					CC.waitForElement('.ProseMirror', 60000).then((el) => {
 						usageReattachPending = false;
 						if (el) this.attachUsageLine();
 					});
@@ -255,53 +255,31 @@
 
 		attachUsageLine() {
 			if (!this.usageLine) return;
-			const modelSelector = document.querySelector(CC.DOM.MODEL_SELECTOR_DROPDOWN);
-			if (!modelSelector) return;
-			const gridContainer = modelSelector.closest('[data-testid="chat-input-grid-container"]');
-			const gridArea = modelSelector.closest('[data-testid="chat-input-grid-area"]');
-			const findToolbarRow = (el, stopAt) => {
-				let cur = el;
-				while (cur && cur !== document.body) {
-					if (stopAt && cur === stopAt) break;
-					if (cur !== el && cur.nodeType === 1) {
-						const style = window.getComputedStyle(cur);
-						if (style.display === 'flex' && style.flexDirection === 'row') {
-							const buttons = cur.querySelectorAll('button').length;
-							if (buttons > 1) return cur;
-						}
-					}
-					cur = cur.parentElement;
-				}
-				return null;
-			};
 
-			const toolbarRow =
-				(gridContainer ? findToolbarRow(modelSelector, gridArea || gridContainer) : null) ||
-				findToolbarRow(modelSelector) ||
-				modelSelector.parentElement?.parentElement?.parentElement;
-			if (!toolbarRow) return;
-			if (toolbarRow.nextElementSibling !== this.usageLine) {
-				toolbarRow.after(this.usageLine);
+			// Find the editor (the actual typing area)
+			const editor = document.querySelector('.ProseMirror') || document.querySelector('[contenteditable="true"]');
+			if (!editor) return;
+
+			// Walk up from the editor to find the innermost ancestor that also
+			// contains at least one button (toolbar) — that is the visible input box.
+			let inputBox = null;
+			let cur = editor.parentElement;
+			while (cur && cur !== document.body) {
+				if (cur.querySelectorAll('button').length >= 1) {
+					inputBox = cur;
+					break;
+				}
+				cur = cur.parentElement;
 			}
+			if (!inputBox) return;
 
-			
-			const inputWrapper = toolbarRow.parentElement || gridArea || gridContainer;
-			if (inputWrapper) {
-				const style = window.getComputedStyle(inputWrapper);
-				if (style.position === 'static') {
-					inputWrapper.style.position = 'relative';
-				}
-				
-				inputWrapper.style.paddingBottom = '11px';
-
-				const leftRadius = style.borderBottomLeftRadius || '24px';
-				const rightRadius = style.borderBottomRightRadius || '24px';
-				this.bottomBarContainer.style.borderBottomLeftRadius = leftRadius;
-				this.bottomBarContainer.style.borderBottomRightRadius = rightRadius;
-
-				if (this.bottomBarContainer.parentElement !== inputWrapper) {
-					inputWrapper.appendChild(this.bottomBarContainer);
-				}
+			// Insert usageLine and bottomBarContainer AFTER the input box as siblings.
+			// This keeps them outside the Claude UI box so nothing is disturbed.
+			if (inputBox.nextElementSibling !== this.usageLine) {
+				inputBox.after(this.usageLine);
+			}
+			if (this.usageLine.nextElementSibling !== this.bottomBarContainer) {
+				this.usageLine.after(this.bottomBarContainer);
 			}
 
 			this.refreshProgressChrome();
