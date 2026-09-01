@@ -28,6 +28,11 @@
 			post('cc:generation_start', {});
 		}
 
+		if (url && url.includes('/api/organizations/')) {
+			const m = url.match(/\/api\/organizations\/([^/?]+)/);
+			if (m) post('cc:org_detected', { orgId: m[1] });
+		}
+
 		const response = await originalFetch.apply(window, args);
 
 		const contentType = response.headers.get('content-type') || '';
@@ -42,8 +47,13 @@
 			}
 		}
 
+		if (url && (!opts.method || opts.method === 'GET') && (url.includes('/api/oauth/usage') || (url.includes('/api/organizations/') && /\/usage(\?|$)/.test(url)))) {
+			handleUsageResponse(url, response);
+		}
+
 		return response;
 	};
+
 
 	function post(type, payload) {
 		window.postMessage({ cc: CC_MARKER, type, payload }, '*');
@@ -83,6 +93,17 @@
 			const cloned = response.clone();
 			const data = await cloned.json();
 			post('cc:conversation', { orgId, conversationId, data });
+		} catch {
+		}
+	}
+
+	async function handleUsageResponse(url, response) {
+		try {
+			const orgMatch = url.match(/\/organizations\/([^/]+)\/usage/);
+			const orgId = orgMatch ? orgMatch[1] : null;
+			const cloned = response.clone();
+			const data = await cloned.json();
+			post('cc:usage', { orgId, data });
 		} catch {
 		}
 	}
@@ -141,9 +162,7 @@
 			}
 
 			if (kind === 'usage') {
-				const orgId = payload?.orgId;
-				if (!orgId) throw new Error('Missing orgId');
-				const res = await originalFetch(`https://claude.ai/api/organizations/${orgId}/usage`, {
+				const res = await originalFetch('https://claude.ai/api/oauth/usage', {
 					method: 'GET',
 					credentials: 'include'
 				});

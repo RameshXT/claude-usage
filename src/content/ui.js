@@ -127,7 +127,10 @@
 					usageReattachPending = true;
 					CC.waitForElement('.ProseMirror', 60000).then((el) => {
 						usageReattachPending = false;
-						if (el) this.attachUsageLine();
+						if (el) {
+							this.attachUsageLine();
+							if (this.currentUsage) this.setUsage(this.currentUsage);
+						}
 					});
 				}
 

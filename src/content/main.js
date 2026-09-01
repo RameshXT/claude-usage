@@ -129,6 +129,8 @@
 
 	const bridgeReady = CC.injectBridgeOnce();
 
+	let usageBroadcast = null;
+
 	function applyUsageUpdate(normalized, source) {
 		if (!normalized) return;
 		const now = Date.now();
@@ -138,6 +140,10 @@
 		usageResetMs.five_hour = normalized.five_hour?.resets_at ? Date.parse(normalized.five_hour.resets_at) : null;
 		usageResetMs.seven_day = normalized.seven_day?.resets_at ? Date.parse(normalized.seven_day.resets_at) : null;
 		ui.setUsage(normalized);
+		try { localStorage.setItem('cc_usage', JSON.stringify(normalized)); localStorage.setItem('cc_usage_at', String(Date.now())); } catch {}
+		if (source !== 'broadcast' && source !== 'storage') {
+			try { usageBroadcast?.postMessage({ type: 'usage', usage: normalized }); } catch {}
+		}
 	}
 
 	function updateOrgIdIfNeeded(newOrgId) {
@@ -148,22 +154,17 @@
 
 	async function refreshUsage() {
 		await bridgeReady;
-		const orgId = currentOrgId || getOrgIdFromCookie();
-		if (!orgId) return;
-		updateOrgIdIfNeeded(orgId);
-
 		if (usageFetchInFlight) return;
 		usageFetchInFlight = true;
 		let raw;
 		try {
-			raw = await CC.bridge.requestUsage(orgId);
+			raw = await CC.bridge.requestUsage();
 		} catch {
 			return;
 		} finally {
 			usageFetchInFlight = false;
 		}
-
-		const parsed = parseUsageFromUsageEndpoint(raw);
+		const parsed = parseUsageFromUsageEndpoint(raw) || parseUsageFromMessageLimit(raw);
 		applyUsageUpdate(parsed, 'usage');
 	}
 
@@ -192,6 +193,7 @@
 	async function handleConversationPayload({ orgId, conversationId, data }) {
 		if (!conversationId || conversationId !== currentConversationId) return;
 		updateOrgIdIfNeeded(orgId);
+		if (!usageState) refreshUsage();
 		if (!data) return;
 
 		const metrics = await CC.tokens.computeConversationMetrics(data);
@@ -203,34 +205,91 @@
 		applyUsageUpdate(parsed, 'sse');
 	}
 
+	function handleUsage({ orgId, data }) {
+		updateOrgIdIfNeeded(orgId);
+		const parsed = parseUsageFromUsageEndpoint(data) || parseUsageFromMessageLimit(data);
+		if (parsed) applyUsageUpdate(parsed, 'usage');
+	}
+
 	CC.bridge.on('cc:generation_start', handleGenerationStart);
 	CC.bridge.on('cc:conversation', handleConversationPayload);
 	CC.bridge.on('cc:message_limit', handleMessageLimit);
+	CC.bridge.on('cc:usage', handleUsage);
+	CC.bridge.on('cc:org_detected', ({ orgId }) => {
+		if (currentOrgId) return;
+		updateOrgIdIfNeeded(orgId);
+		if (!usageState) refreshUsage();
+	});
+
+	try {
+		if (typeof BroadcastChannel !== 'undefined') {
+			usageBroadcast = new BroadcastChannel('cc_usage_sync');
+			usageBroadcast.onmessage = (e) => {
+				if (e.data?.type === 'usage' && e.data?.usage) {
+					applyUsageUpdate(e.data.usage, 'broadcast');
+					ui.attachUsageLine();
+					if (usageState) ui.setUsage(usageState);
+				}
+			};
+		}
+	} catch {}
+
+	window.addEventListener('storage', (e) => {
+		if (e.key !== 'cc_usage' || !e.newValue || usageBroadcast) return;
+		try {
+			applyUsageUpdate(JSON.parse(e.newValue), 'storage');
+			ui.attachUsageLine();
+			if (usageState) ui.setUsage(usageState);
+		} catch {}
+	});
+
+	function revalidateIfStale() {
+		if (document.hidden) return;
+		if (usageState && Date.now() - lastUsageUpdateMs < 5 * 60 * 1000) return;
+		refreshUsage();
+	}
+
+	document.addEventListener('visibilitychange', () => {
+		if (!document.hidden) {
+			revalidateIfStale();
+			if (usageState) {
+				ui.attachUsageLine();
+				ui.setUsage(usageState);
+			}
+		}
+	});
+	window.addEventListener('focus', revalidateIfStale);
 
 	async function handleUrlChange() {
 		currentConversationId = getConversationId();
 
-		waitForElement(CC.DOM.MODEL_SELECTOR_DROPDOWN, 60000).then((el) => {
-			if (el) ui.attachUsageLine();
-		});
 		waitForElement(CC.DOM.CHAT_MENU_TRIGGER, 60000).then((el) => {
 			if (el) ui.attachHeader();
 		});
 
-		if (!currentConversationId) {
-			ui.setConversationMetrics();
-			return;
-		}
-
 		updateOrgIdIfNeeded(getOrgIdFromCookie());
 
-		await refreshConversation();
+		if (!currentConversationId) {
+			ui.setConversationMetrics();
+			if (!usageState) await refreshUsage();
+		} else {
+			await refreshConversation();
+			if (!usageState) await refreshUsage();
+		}
 
-		if (!usageState) await refreshUsage();
+		waitForElement('.ProseMirror', 60000).then((el) => {
+			if (el) {
+				ui.attachUsageLine();
+				if (usageState) ui.setUsage(usageState);
+			}
+		});
 	}
 
 	const unobserveUrl = observeUrlChanges(handleUrlChange);
-	window.addEventListener('beforeunload', unobserveUrl);
+	window.addEventListener('beforeunload', () => {
+		unobserveUrl();
+		try { usageBroadcast?.close(); } catch {}
+	});
 
 	let branchObserver = null;
 	document.addEventListener('click', (e) => {
@@ -264,6 +323,21 @@
 			}
 		}, 60000);
 	});
+
+	try {
+		const _cached = JSON.parse(localStorage.getItem('cc_usage') || 'null');
+		if (_cached) {
+			const _r5 = _cached.five_hour?.resets_at ? Date.parse(_cached.five_hour.resets_at) : 0;
+			const _r7 = _cached.seven_day?.resets_at ? Date.parse(_cached.seven_day.resets_at) : 0;
+			const _maxReset = Math.max(_r5, _r7);
+			const _savedAt = Number(localStorage.getItem('cc_usage_at') || '0');
+			const _valid = _maxReset > 0
+				? Date.now() < _maxReset
+				: _savedAt > 0 && (Date.now() - _savedAt) < 12 * 60 * 60 * 1000;
+			if (_valid) applyUsageUpdate(_cached, 'cache');
+			else { localStorage.removeItem('cc_usage'); localStorage.removeItem('cc_usage_at'); }
+		}
+	} catch {}
 
 	handleUrlChange();
 
