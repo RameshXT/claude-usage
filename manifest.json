@@ -38,6 +38,7 @@
         "src/vendor/o200k_base.js",
         "src/content/tokens.js",
         "src/content/ui.js",
+        "src/content/stop-on-sentinel.js",
         "src/content/main.js"
       ]
     }
